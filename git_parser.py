@@ -62,6 +62,8 @@ class GitParser:
         """Get info about the most recent commit."""
         if not self.is_valid_repo():
             return {"hash": "", "message": "", "author": "", "time": ""}
+        if not self.repo.head.is_valid():
+            return {"hash": "", "message": "No commits yet", "author": "", "time": ""}
         try:
             commit = self.repo.head.commit
             committed_date = commit.committed_datetime
@@ -79,14 +81,18 @@ class GitParser:
         """Get counts of staged, unstaged, and untracked files."""
         if not self.is_valid_repo():
             return {"staged": 0, "unstaged": 0, "untracked": 0}
-        staged = len(self.repo.index.diff("HEAD"))
+        # Before the first commit every index entry is a staged addition.
+        if self.repo.head.is_valid():
+            staged = len(self.repo.index.diff("HEAD"))
+        else:
+            staged = len(self.repo.index.entries)
         unstaged = len(self.repo.index.diff(None))
         untracked = len(self.repo.untracked_files)
         return {"staged": staged, "unstaged": unstaged, "untracked": untracked}
 
     def get_recent_commits(self, n: int = 7) -> list[dict]:
         """Get last n commits as a list."""
-        if not self.is_valid_repo():
+        if not self.is_valid_repo() or not self.repo.head.is_valid():
             return []
         commits = []
         for commit in self.repo.iter_commits(max_count=n):
@@ -102,7 +108,7 @@ class GitParser:
 
     def get_today_changes(self) -> list[dict]:
         """Get files changed today with +/- line counts."""
-        if not self.is_valid_repo():
+        if not self.is_valid_repo() or not self.repo.head.is_valid():
             return []
         today = datetime.now(timezone.utc).date()
         files = {}
